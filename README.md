@@ -2,57 +2,48 @@
 
 用 COPT 9.0（`coptpy`）和 HiGHS 求解两个小型 MIP，记录建模、参数设置与结果对照。
 
-## 实验一：选址 MIP
+## 实验一：项目一选址（简化 MIP）
 
-- 数据：合成选址算例，10 个候选社区，0.75 km 服务半径，小 / 中 / 大三档规模。
-- 模型：最大化老年人口加权覆盖；约束含单点单规模、分配依附、容量、每个需求点至多一个站点、预算。
-- 求解器：COPT 9.0.1（`coptpy`，1 线程，RelGap `1e-4`）与 HiGHS（`scipy.optimize.milp`）。
+- 数据：电工杯 2026 B 题，社区 A 到 J，第 5 年末老人数、消费约束后的月需求、距离矩阵、三档建站规模、120 万预算、1 km 服务半径。
+- 模型：0-1 选址-分配；目标为 `0.6 × 覆盖率 + 0.4 × 平均满意度`；约束含单点单规模、分配依附、容量、每社区至多一个站点、预算。
+- 简化：响应满意度 S2 固定为 0.60；社区分配由 MIP 全局优化，不执行原项目的固定点迭代；利用率上限按原题设为 1.20。
+- 求解器：COPT 9.0.1（`coptpy`，1 线程，RelGap `1e-6`）与 HiGHS（`scipy.optimize.milp`）。
 
-| 预算 | COPT 目标值 | HiGHS 目标值 | 覆盖率 | 平均满意度 | COPT gap | COPT 耗时 | HiGHS 耗时 |
-|---:|---:|---:|---:|---:|---:|---:|---:|
-| 96 万 | 3204.00 | 3204.00 | 66.67% | 0.8900 | 0 | 183 ms | 26 ms |
-| 120 万 | 4152.27 | 4152.27 | 88.52% | 0.8687 | 0 | 272 ms | 44 ms |
-| 144 万 | 4657.87 | 4657.87 | 100.00% | 0.8626 | 0 | 257 ms | 15 ms |
+| 指标 | COPT | HiGHS |
+|---|---:|---:|
+| 综合目标 | 0.9498 | 0.9498 |
+| 覆盖率 | 100.00% | 100.00% |
+| 平均满意度 | 0.8744 | 0.8744 |
+| 建设成本 | 118 万 | 118 万 |
+| 站点方案 | C 小、D 小、E 小、G 中、J 中 | C 小、D 小、E 中、G 小、J 中 |
+| MIP gap | 0 | 0 |
+| 耗时 | 251 ms | 78 ms |
 
-三个预算下，COPT 与 HiGHS 的目标值、覆盖率、平均满意度一致。120 万预算下站点方案也一致；144 万预算下存在多个最优解，目标值相同但站点规模方案不同。该算例规模很小，HiGHS 耗时更短；实验目的不是比较求解器性能。
+- COPT 与 HiGHS 的目标值、覆盖率、平均满意度一致；站点方案在 E/G 的规模配置上存在并列最优。
+- 原项目的 BnB + FPI 结果为：A 大型、C 中型、D 小型、E 小型，覆盖率 100%，平均满意度 0.8592，综合目标 0.9437，建设成本 113 万。
+- 简化 MIP 的目标值 0.9498 与原 BnB + FPI 的 0.9437 不同。两者模型不同，不能直接比较优劣；这个对照只说明固定点均衡和利用率相关的响应满意度不能简单线性化。
+- 原项目的 BnB + FPI 结果仍是项目一的主结果，简化 MIP 只作为求解器调用与建模对照。
 
 ## 实验二：VLSI 布图 MIP
 
-- 实例：4 个模块（1 个 T 型、1 个 L 型、2 个矩形），总面积 24。
+- 实例：华数杯 2026 B 题图 3 的 4 个模块（1 个 T 型、1 个 L 型、2 个矩形），总面积 24。
 - 模型：固定芯片宽 4，最小化高；模块可旋转 0/90/180/270 度；不同模块的矩形子块两两不重叠。
 - 结果：COPT 9.0.1 求得高 6、面积 24、死区 0%，达到面积下界；布局无重叠，MIP gap = 0，耗时 97 ms（1 线程）。
 - 与启发式结果一致：4×6 布局，面积 24，死区 0%。
 
-## 目录
+## 文件
 
-```text
-.
-├── copt_site_selection.py       # COPT 选址 MIP，与 HiGHS 对照
-├── highs_site_selection.py      # HiGHS 参考实现与算例数据
-├── copt_vlsi_p4.py              # COPT 布图 MIP
-├── vlsi/
-│   ├── poly_models.py           # L/T 型模块的矩形分解
-│   └── poly_packer.py           # 子矩形重叠校验
-├── results/
-│   ├── copt_vs_highs_results.json
-│   └── copt_vlsi_p4_results.json
-└── requirements.txt
-```
+- `highs_site_selection.py`：项目一 A 到 J 数据的简化选址 MIP 与 HiGHS 参考实现。
+- `copt_site_selection.py`：同一简化选址 MIP 的 COPT 建模与对照。
+- `copt_vlsi_p4.py`：4 模块 L/T 型布图 MIP 的 COPT 建模与求解。
+- `results/copt_vs_highs_results.json`：选址简化 MIP 的完整结果与 BnB + FPI 参考值。
+- `results/copt_vlsi_p4_results.json`：布图 MIP 的结果、旋转角度与模块位置。
 
-## 运行
-
-需要先安装 COPT 9.0 并取得有效许可，默认安装目录为 `D:\COPT\copt90`。如果安装在其他位置，设置环境变量 `COPT_HOME`。默认使用 Python 3.13 的 `coptpy`；其他版本可设置 `COPT_PYVER`。
+## 复现
 
 ```powershell
-pip install -r requirements.txt
 python copt_site_selection.py
 python copt_vlsi_p4.py
 ```
 
-结果会写入 `results/`。
-
-## 说明
-
-- 选址算例使用合成数据，不是真实业务数据；原始 HiGHS 实现来自 [OptiMind](https://github.com/LanFeng-git/OptiMind)。
-- 布图算例只针对 4 个模块的 L/T 型实例；完整的 VLSI 布图项目在 [huashubei-b-2026](https://github.com/LanFeng-git/huashubei-b-2026)。
-- 这些脚本用于建模与求解器调用练习，不构成对 COPT 与 HiGHS 的性能评测。
+运行前需要本机 `D:\COPT\copt90` 环境与有效许可。选址脚本只依赖本目录的 `highs_site_selection.py`；布图脚本使用仓库内的 `vlsi/` 模块。

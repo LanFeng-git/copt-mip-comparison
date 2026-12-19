@@ -1,115 +1,122 @@
-"""选址算例 — 最大覆盖选址 MIP（p-median 变体，示意数据）
+"""项目一原题数据的简化选址 MIP（HiGHS 参考实现）。
 
-定位：OptiMind（智策）AI × 运筹决策 Agent 的第一个可演示算例。
-模型：混合整数规划（MIP）
-  决策变量：
-    x[i,k] ∈ {0,1}  在候选点 i 建设规模 k 的服务站
-    y[i,j] ∈ {0,1}  需求点 j 由站点 i 服务（仅距离 ≤ 服务半径时可建）
-  目标：最大化 Σ elderly_j × satisfaction_ij × y_ij（考虑满意度的加权覆盖）
-  约束：
-    (1) 每个候选点至多建一个规模的站
-    (2) 分配变量必须依附于已建站点
-    (3) 站点服务量不超过规模容量
-    (4) 每个需求点至多被一个站点服务
-    (5) 总建设成本 ≤ 预算
-  满意度：sat_ij = clip(1 - 0.4 × d_ij / radius, 0.6, 1.0)（对应赛题附件 5 的 0.6~1 区间）
+数据来自电工杯 2026 B 题：社区 A-J，第 5 年末老人数、消费约束后的月需求、
+小区距离矩阵、三档建站规模、120 万预算、1 km 服务半径。
 
-数据说明：本算例使用**合成（示意）数据**，用于验证端到端求解与报告流程；
-真实落地时替换为业务方提供的附件数据（人口、转移概率、距离矩阵、成本等）。
+简化点：
+- 响应满意度 S2 固定为 0.60，不随利用率变化；
+- 社区分配由 MIP 全局优化，不执行原项目的固定点迭代；
+- 利用率上限按原题设为 1.20。
 
-运行：python highs_site_selection.py
-输出：docs/demo/results/site_selection_results.json
-      docs/demo/results/site_selection_log.txt
-      docs/demo/figures/site_map.png
-      docs/demo/figures/budget_sensitivity.png
+结果仅用于与原 BnB + FPI 结果做对照，不代表原模型的最优解。
 """
 
 from __future__ import annotations
 
-import json
 import time
-from pathlib import Path
+from typing import Dict, List
 
 import numpy as np
 from scipy.optimize import Bounds, LinearConstraint, milp
 
-ROOT = Path(__file__).resolve().parent
-OUT_DIR = ROOT / "docs" / "demo"
-RESULT_DIR = OUT_DIR / "results"
-FIG_DIR = OUT_DIR / "figures"
+COMMUNITIES: List[str] = list("ABCDEFGHIJ")
 
-# ── 示意数据（合成） ────────────────────────────────────────
-
-RADIUS_KM = 0.75  # 服务半径（km）：对应赛题"有效服务半径 ≤ 1000m"收紧为 0.75km，使覆盖存在真实取舍
-DEMAND_RATE = 0.80  # 每位老人日均服务需求次数（示意：约 24 次/月，对应助餐+照料+护理等多项目）
-
-COMMUNITIES = [
-    {"id": "C01", "name": "锦华苑", "x": 0.00, "y": 0.00, "elderly": 620},
-    {"id": "C02", "name": "长青里", "x": 0.55, "y": 0.00, "elderly": 480},
-    {"id": "C03", "name": "和安街", "x": 1.10, "y": 0.00, "elderly": 750},
-    {"id": "C04", "name": "望江路", "x": 0.00, "y": 0.55, "elderly": 390},
-    {"id": "C05", "name": "悦享园", "x": 0.55, "y": 0.55, "elderly": 520},
-    {"id": "C06", "name": "康宁里", "x": 1.10, "y": 0.55, "elderly": 860},
-    {"id": "C07", "name": "丹桂苑", "x": 0.00, "y": 1.10, "elderly": 310},
-    {"id": "C08", "name": "麓山居", "x": 0.55, "y": 1.10, "elderly": 640},
-    {"id": "C09", "name": "云水间", "x": 1.10, "y": 1.10, "elderly": 480},
-    {"id": "C10", "name": "北苑新村", "x": 1.65, "y": 0.55, "elderly": 350},
-]
-
-SIZES = {
-    "small": {"capacity": 1000, "cost": 300_000},
-    "medium": {"capacity": 2000, "cost": 500_000},
-    "large": {"capacity": 3000, "cost": 800_000},
+ELDERLY: Dict[str, int] = {
+    "A": 785, "B": 672, "C": 1018, "D": 600, "E": 864,
+    "F": 520, "G": 953, "H": 627, "I": 812, "J": 726,
 }
 
-BASE_BUDGET = 1_200_000
-SENSITIVITY_BUDGETS = [960_000, 1_200_000, 1_440_000]  # -20% / 基准 / +20%
+MONTHLY_DEMAND: Dict[str, int] = {
+    "A": 25943, "B": 21673, "C": 34735, "D": 18704, "E": 28929,
+    "F": 15547, "G": 32110, "H": 19736, "I": 26802, "J": 23534,
+}
+
+DIST: Dict[str, Dict[str, int]] = {
+    "A": {"A": 0, "B": 600, "C": 1200, "D": 900, "E": 1500, "F": 1800, "G": 1300, "H": 700, "I": 1100, "J": 500},
+    "B": {"A": 600, "B": 0, "C": 800, "D": 500, "E": 1100, "F": 1400, "G": 900, "H": 400, "I": 700, "J": 300},
+    "C": {"A": 1200, "B": 800, "C": 0, "D": 700, "E": 600, "F": 900, "G": 500, "H": 900, "I": 600, "J": 700},
+    "D": {"A": 900, "B": 500, "C": 700, "D": 0, "E": 800, "F": 1100, "G": 600, "H": 300, "I": 500, "J": 400},
+    "E": {"A": 1500, "B": 1100, "C": 600, "D": 800, "E": 0, "F": 500, "G": 400, "H": 1000, "I": 500, "J": 800},
+    "F": {"A": 1800, "B": 1400, "C": 900, "D": 1100, "E": 500, "F": 0, "G": 500, "H": 1200, "I": 700, "J": 1100},
+    "G": {"A": 1300, "B": 900, "C": 500, "D": 600, "E": 400, "F": 500, "G": 0, "H": 800, "I": 400, "J": 600},
+    "H": {"A": 700, "B": 400, "C": 900, "D": 300, "E": 1000, "F": 1200, "G": 800, "H": 0, "I": 600, "J": 300},
+    "I": {"A": 1100, "B": 700, "C": 600, "D": 500, "E": 500, "F": 700, "G": 400, "H": 600, "I": 0, "J": 400},
+    "J": {"A": 500, "B": 300, "C": 700, "D": 400, "E": 800, "F": 1100, "G": 600, "H": 300, "I": 400, "J": 0},
+}
+
+SIZES: Dict[int, Dict[str, float]] = {
+    1: {"name": "小型", "build_cost": 18.0, "capacity": 1000},
+    2: {"name": "中型", "build_cost": 32.0, "capacity": 2000},
+    3: {"name": "大型", "build_cost": 45.0, "capacity": 3000},
+}
+
+BUDGET = 120.0
+SERVICE_RADIUS = 1000
+DAYS_PER_MONTH = 30.0
+ALPHA = 0.6
+BETA = 0.4
+S2_FIXED = 0.60
+MAX_UTIL = 1.20
+
+BNB_REFERENCE = {
+    "plan": {"A": 3, "C": 2, "D": 1, "E": 1},
+    "coverage_ratio": 1.0,
+    "avg_satisfaction": 0.859172,
+    "objective": 0.943669,
+    "total_cost": 113.0,
+}
 
 
-def distance_km(a: dict, b: dict) -> float:
-    return float(np.hypot(a["x"] - b["x"], a["y"] - b["y"]))
+def distance_satisfaction(d: float) -> float:
+    if d <= 300:
+        return 1.00
+    if d <= 500:
+        return 0.90
+    if d <= 650:
+        return 0.75
+    if d <= 1000:
+        return 0.60
+    return 0.0
 
 
-def satisfaction(d_km: float) -> float:
-    """距离满意度：0 km → 1.0，服务半径处 → 0.6"""
-    return float(np.clip(1.0 - 0.4 * d_km / RADIUS_KM, 0.6, 1.0))
+def total_satisfaction(s1: float, s2: float = S2_FIXED) -> float:
+    if s1 <= 0:
+        return 0.0
+    return 0.2 * s1 + 0.3 * s2 + 0.5
 
 
-def solve_site_selection(budget: float) -> dict:
-    """构建并求解选址 MIP，返回方案与指标"""
-    sites = COMMUNITIES
-    demands = [c["elderly"] * DEMAND_RATE for c in COMMUNITIES]
+def solve_site_selection() -> dict:
+    """用 HiGHS 求解简化选址 MIP。"""
+    x_index: Dict[tuple[str, int], int] = {}
+    y_index: Dict[tuple[str, str], int] = {}
+    names: List[str] = []
 
-    # 变量索引
-    x_index: dict[tuple[int, str], int] = {}
-    y_index: dict[tuple[int, int], int] = {}
-    var_names: list[str] = []
+    for i in COMMUNITIES:
+        for k in SIZES:
+            x_index[(i, k)] = len(names)
+            names.append(f"x_{i}_{k}")
 
-    for i, _site in enumerate(sites):
-        for size in SIZES:
-            x_index[(i, size)] = len(var_names)
-            var_names.append(f"x[{i},{size}]")
-
-    pairs: list[tuple[int, int, float]] = []
-    for i, site in enumerate(sites):
-        for j, community in enumerate(COMMUNITIES):
-            d = distance_km(site, community)
-            if d <= RADIUS_KM + 1e-9:
-                y_index[(i, j)] = len(var_names)
-                var_names.append(f"y[{i},{j}]")
+    pairs = []
+    for i in COMMUNITIES:
+        for j in COMMUNITIES:
+            d = DIST[i][j]
+            if d <= SERVICE_RADIUS:
+                y_index[(i, j)] = len(names)
+                names.append(f"y_{i}_{j}")
                 pairs.append((i, j, d))
 
-    n = len(var_names)
+    n = len(names)
+    total_elderly = sum(ELDERLY.values())
     c = np.zeros(n)
     for i, j, d in pairs:
-        elderly = COMMUNITIES[j]["elderly"]
-        c[y_index[(i, j)]] = -elderly * satisfaction(d)  # 最大化 → 取负
+        sat = total_satisfaction(distance_satisfaction(d))
+        c[y_index[(i, j)]] = -ELDERLY[j] * (ALPHA + BETA * sat)
 
-    rows: list[np.ndarray] = []
-    lbs: list[float] = []
-    ubs: list[float] = []
+    rows: List[np.ndarray] = []
+    lbs: List[float] = []
+    ubs: List[float] = []
 
-    def add_row(coeffs: dict[int, float], lb: float, ub: float) -> None:
+    def add_row(coeffs: Dict[int, float], lb: float, ub: float) -> None:
         row = np.zeros(n)
         for idx, val in coeffs.items():
             row[idx] = val
@@ -117,247 +124,109 @@ def solve_site_selection(budget: float) -> dict:
         lbs.append(lb)
         ubs.append(ub)
 
-    # (1) 每个候选点至多一个规模
-    for i in range(len(sites)):
-        add_row({x_index[(i, s)]: 1.0 for s in SIZES}, -np.inf, 1.0)
+    for i in COMMUNITIES:
+        add_row({x_index[(i, k)]: 1.0 for k in SIZES}, -np.inf, 1.0)
 
-    # (2) 分配依附于已建站点；(3) 容量约束
-    for i in range(len(sites)):
-        # 容量：Σ_j demand_j · y_ij - Σ_k cap_k · x_ik ≤ 0
-        cap_coeffs: dict[int, float] = {
-            y_index[(i, j)]: demands[j] for (ii, j, _d) in pairs if ii == i
-        }
-        for size, cfg in SIZES.items():
-            cap_coeffs[x_index[(i, size)]] = -cfg["capacity"]
-        add_row(cap_coeffs, -np.inf, 0.0)
+    add_row(
+        {
+            x_index[(i, k)]: SIZES[k]["build_cost"]
+            for i in COMMUNITIES
+            for k in SIZES
+        },
+        -np.inf,
+        BUDGET,
+    )
 
-    # (2b) 分配变量 ≤ Σ_k x_ik
-    for (i, j, _d) in pairs:
-        coeffs = {y_index[(i, j)]: 1.0}
-        for size in SIZES:
-            coeffs[x_index[(i, size)]] = -1.0
+    for i in COMMUNITIES:
+        coeffs: Dict[int, float] = {}
+        for j in COMMUNITIES:
+            if (i, j) in y_index:
+                sat = total_satisfaction(distance_satisfaction(DIST[i][j]))
+                coeffs[y_index[(i, j)]] = MONTHLY_DEMAND[j] * sat / DAYS_PER_MONTH
+        for k in SIZES:
+            coeffs[x_index[(i, k)]] = -MAX_UTIL * SIZES[k]["capacity"]
         add_row(coeffs, -np.inf, 0.0)
 
-    # (4) 每个需求点至多被一个站点服务
-    for j in range(len(COMMUNITIES)):
-        coeffs = {y_index[(i, j)]: 1.0 for (i, jj, _d) in pairs if jj == j}
+    for i, j, _d in pairs:
+        coeffs = {y_index[(i, j)]: 1.0}
+        for k in SIZES:
+            coeffs[x_index[(i, k)]] = -1.0
+        add_row(coeffs, -np.inf, 0.0)
+
+    for j in COMMUNITIES:
+        coeffs = {
+            y_index[(i, j)]: 1.0
+            for i in COMMUNITIES
+            if (i, j) in y_index
+        }
         if coeffs:
             add_row(coeffs, -np.inf, 1.0)
 
-    # (5) 预算
-    budget_coeffs: dict[int, float] = {}
-    for i in range(len(sites)):
-        for size, cfg in SIZES.items():
-            budget_coeffs[x_index[(i, size)]] = cfg["cost"]
-    add_row(budget_coeffs, -np.inf, float(budget))
-
-    constraints = LinearConstraint(np.vstack(rows), np.array(lbs), np.array(ubs))
-    integrality = np.ones(n)
-    bounds = Bounds(0, 1)
-
-    t0 = time.time()
+    t0 = time.perf_counter()
     res = milp(
         c=c,
-        constraints=[constraints],
-        integrality=integrality,
-        bounds=bounds,
-        options={"time_limit": 120, "mip_rel_gap": 1e-4, "disp": False},
+        constraints=[LinearConstraint(np.vstack(rows), np.array(lbs), np.array(ubs))],
+        integrality=np.ones(n),
+        bounds=Bounds(0, 1),
+        options={"time_limit": 120, "mip_rel_gap": 1e-6, "disp": False},
     )
-    elapsed_ms = int((time.time() - t0) * 1000)
-
+    elapsed_ms = int((time.perf_counter() - t0) * 1000)
     if not res.success or res.x is None:
-        raise RuntimeError(f"MIP 求解失败: {res.message}")
+        raise RuntimeError(f"HiGHS 求解失败: {res.message}")
 
-    # 解析方案
-    opened: list[dict] = []
-    for i, site in enumerate(sites):
-        for size, cfg in SIZES.items():
-            if res.x[x_index[(i, size)]] > 0.5:
+    plan = {}
+    opened = []
+    for i in COMMUNITIES:
+        for k in SIZES:
+            if res.x[x_index[(i, k)]] > 0.5:
+                plan[i] = k
                 opened.append({
-                    "site_id": site["id"],
-                    "name": site["name"],
-                    "size": size,
-                    "capacity": cfg["capacity"],
-                    "cost": cfg["cost"],
+                    "site_id": i,
+                    "size": SIZES[k]["name"],
+                    "build_cost": SIZES[k]["build_cost"],
+                    "capacity": SIZES[k]["capacity"],
                 })
 
-    served: list[dict] = []
-    total_elderly = sum(c["elderly"] for c in COMMUNITIES)
-    covered_weighted = 0.0
-    covered_population = 0.0
-    for (i, j, d) in pairs:
+    covered_elderly = 0.0
+    weighted_sat = 0.0
+    assignments = []
+    for i, j, d in pairs:
         if res.x[y_index[(i, j)]] > 0.5:
-            community = COMMUNITIES[j]
-            sat = satisfaction(d)
-            covered_weighted += community["elderly"] * sat
-            covered_population += community["elderly"]
-            served.append({
-                "community_id": community["id"],
-                "community": community["name"],
-                "station_id": sites[i]["id"],
-                "dish_km": round(d, 3),
-                "satisfaction": round(sat, 3),
-                "elderly": community["elderly"],
+            sat = total_satisfaction(distance_satisfaction(d))
+            covered_elderly += ELDERLY[j]
+            weighted_sat += ELDERLY[j] * sat
+            assignments.append({
+                "community": j,
+                "station": i,
+                "distance_m": d,
+                "satisfaction": round(sat, 4),
             })
 
-    total_cost = sum(s["cost"] for s in opened)
+    coverage = covered_elderly / total_elderly
+    avg_sat = weighted_sat / total_elderly
+    objective = ALPHA * coverage + BETA * avg_sat
+    total_cost = sum(SIZES[k]["build_cost"] for k in plan.values())
+
     return {
-        "budget": budget,
         "status": "optimal" if res.status == 0 else f"status={res.status}",
-        "objective": round(float(-res.fun), 2),
-        "coverage_ratio": round(covered_population / total_elderly, 4),
-        "avg_satisfaction": (
-            round(covered_weighted / covered_population, 4) if covered_population else 0.0
-        ),
-        "total_construction_cost": total_cost,
-        "budget_usage_ratio": round(total_cost / budget, 4),
+        "objective": round(float(objective), 6),
+        "coverage_ratio": round(float(coverage), 6),
+        "avg_satisfaction": round(float(avg_sat), 6),
+        "total_cost": total_cost,
         "opened_stations": opened,
-        "served_communities": served,
-        "solver": {
-            "name": "HiGHS (scipy.optimize.milp)",
-            "scipy_version": __import__("scipy").__version__,
-            "time_limit_s": 120,
-            "mip_rel_gap": 1e-4,
-        },
+        "plan": plan,
+        "assignments": assignments,
         "solve_time_ms": elapsed_ms,
         "mip_gap": round(float(getattr(res, "mip_gap", 0.0) or 0.0), 6),
+        "solver": {"name": "HiGHS (scipy.optimize.milp)"},
     }
-
-
-def plot_site_map(baseline: dict, path: Path) -> None:
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
-    plt.rcParams["axes.unicode_minus"] = False
-
-    fig, ax = plt.subplots(figsize=(7.2, 6.0))
-    for c in COMMUNITIES:
-        ax.scatter(c["x"], c["y"], s=c["elderly"] / 3, c="#7aa6c2", alpha=0.65,
-                   edgecolors="#2b4b66", linewidths=0.8, zorder=2)
-        ax.annotate(f"{c['name']}\n({c['elderly']}人)", (c["x"], c["y"]),
-                    textcoords="offset points", xytext=(6, 6), fontsize=7.5)
-
-    # 服务关系
-    community_by_id = {c["id"]: c for c in COMMUNITIES}
-    for item in baseline["served_communities"]:
-        site = next(s for s in COMMUNITIES if s["id"] == item["station_id"])
-        target = community_by_id[item["community_id"]]
-        ax.plot([site["x"], target["x"]], [site["y"], target["y"]],
-                "-", color="#e08a3c", linewidth=1.2, alpha=0.8, zorder=1)
-
-    for station in baseline["opened_stations"]:
-        site = next(s for s in COMMUNITIES if s["id"] == station["site_id"])
-        marker_size = {"small": 220, "medium": 340, "large": 480}[station["size"]]
-        ax.scatter(site["x"], site["y"], s=marker_size, marker="*",
-                   c="#c0392b", edgecolors="#7b241c", linewidths=1.0, zorder=3,
-                   label=f"Station {station['name']} ({station['size']})")
-
-    ax.set_title(f"Site Selection Plan (budget={baseline['budget']/10000:.0f} wan, "
-                 f"coverage={baseline['coverage_ratio']*100:.1f}%)", fontsize=10)
-    ax.set_xlabel("x (km)")
-    ax.set_ylabel("y (km)")
-    ax.set_aspect("equal", adjustable="box")
-    ax.grid(alpha=0.25, linestyle="--")
-    handles, labels = ax.get_legend_handles_labels()
-    if handles:
-        ax.legend(handles, labels, loc="best", fontsize=7.5)
-    fig.tight_layout()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=160)
-
-    print(f"[figure] {path}")
-
-
-def plot_sensitivity(scenarios: list[dict], path: Path) -> None:
-    import matplotlib
-
-    matplotlib.use("Agg")
-    import matplotlib.pyplot as plt
-
-    plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
-    plt.rcParams["axes.unicode_minus"] = False
-
-    labels = [f"{s['budget']/10000:.0f} wan" for s in scenarios]
-    coverage = [s["coverage_ratio"] * 100 for s in scenarios]
-    satisfaction = [s["avg_satisfaction"] for s in scenarios]
-    stations = [len(s["opened_stations"]) for s in scenarios]
-
-    fig, ax1 = plt.subplots(figsize=(7.2, 4.2))
-    x = np.arange(len(scenarios))
-    bars = ax1.bar(x, coverage, width=0.45, color="#7aa6c2", label="Coverage (%)")
-    ax1.set_ylim(0, 110)
-    ax1.set_ylabel("Coverage (%)")
-    ax1.set_xticks(x, labels)
-
-    ax2 = ax1.twinx()
-    ax2.plot(x, satisfaction, "o-", color="#c0392b", linewidth=2, label="Avg satisfaction")
-    ax2.set_ylim(0.6, 1.0)
-    ax2.set_ylabel("Avg satisfaction")
-
-    for bar, n in zip(bars, stations, strict=True):
-        ax1.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 1.5,
-                 f"{n} stations", ha="center", fontsize=8)
-
-    fig.suptitle("Budget Sensitivity Analysis", fontsize=10)
-    fig.tight_layout()
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path, dpi=160)
-    print(f"[figure] {path}")
-
-
-def main() -> None:
-    RESULT_DIR.mkdir(parents=True, exist_ok=True)
-    FIG_DIR.mkdir(parents=True, exist_ok=True)
-
-    scenarios = [solve_site_selection(b) for b in SENSITIVITY_BUDGETS]
-    baseline = next(s for s in scenarios if s["budget"] == BASE_BUDGET)
-
-    payload = {
-        "case": "设施选址 / 网络规划（合成示意数据）",
-        "model": "MIP：考虑满意度的最大覆盖选址（p-median 变体）",
-        "data_source": "synthetic（示意数据，非真实业务数据）",
-        "radius_km": RADIUS_KM,
-        "demand_rate": DEMAND_RATE,
-        "communities": COMMUNITIES,
-        "sizes": SIZES,
-        "scenarios": scenarios,
-    }
-    result_path = RESULT_DIR / "site_selection_results.json"
-    result_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-
-    plot_site_map(baseline, FIG_DIR / "site_map.png")
-    plot_sensitivity(scenarios, FIG_DIR / "budget_sensitivity.png")
-
-    # 求解日志
-    lines = [
-        "OptiMind 选址算例 — 求解日志",
-        f"生成时间: {time.strftime('%Y-%m-%d %H:%M:%S')}",
-        "求解器: HiGHS (scipy.optimize.milp), scipy "
-        f"{payload['scenarios'][0]['solver']['scipy_version']}",
-        f"服务半径: {RADIUS_KM} km | 需求率: {DEMAND_RATE} 次/人日 | 规模档位: {list(SIZES)}",
-        "",
-    ]
-    for s in scenarios:
-        opened = ", ".join(f"{o['name']}({o['size']})" for o in s["opened_stations"]) or "无"
-        lines += [
-            f"[预算 {s['budget']/10000:.0f} 万]",
-            f"  状态: {s['status']} | 目标值: {s['objective']} | MIP gap: {s['mip_gap']}",
-            f"  站点: {len(s['opened_stations'])} 个 → {opened}",
-            f"  覆盖率: {s['coverage_ratio']*100:.2f}% | 平均满意度: {s['avg_satisfaction']:.4f}",
-            f"  建设成本: {s['total_construction_cost']/10000:.1f} 万 "
-            f"(预算使用率 {s['budget_usage_ratio']*100:.1f}%)",
-            f"  求解耗时: {s['solve_time_ms']} ms",
-            "",
-        ]
-    log_path = RESULT_DIR / "site_selection_log.txt"
-    log_path.write_text("\n".join(lines), encoding="utf-8")
-
-    print("\n".join(lines))
-    print(f"[result] {result_path}")
 
 
 if __name__ == "__main__":
-    main()
+    result = solve_site_selection()
+    print(
+        f"HiGHS: 目标={result['objective']:.4f}, 覆盖={result['coverage_ratio']*100:.2f}%, "
+        f"满意度={result['avg_satisfaction']:.4f}, 成本={result['total_cost']:.0f} 万, "
+        f"{result['solve_time_ms']} ms"
+    )
+    print("方案:", result["plan"])
