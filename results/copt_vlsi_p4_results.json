@@ -7,7 +7,7 @@
   "dead_space_ratio": 0.0,
   "objective_height": 6.0,
   "no_overlap_verified": true,
-  "solve_time_ms": 97,
+  "solve_time_ms": 96,
   "mip_gap": 0.0,
   "placements": [
     {

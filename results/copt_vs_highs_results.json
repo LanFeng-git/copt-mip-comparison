@@ -110,7 +110,7 @@
         "satisfaction": 0.88
       }
     ],
-    "solve_time_ms": 251,
+    "solve_time_ms": 250,
     "mip_gap": 0.0,
     "solver": {
       "name": "COPT (coptpy)",
@@ -244,6 +244,7 @@
     "objective": 0.943669,
     "total_cost": 113.0
   },
+  "metrics_match": true,
   "match": {
     "objective": true,
     "coverage": true,

@@ -187,6 +187,7 @@ def main() -> None:
         "avg_satisfaction": abs(copt_res["avg_satisfaction"] - highs_res["avg_satisfaction"]) < 1e-9,
         "plan": copt_res["plan"] == highs_res["plan"],
     }
+    metrics_match = match["objective"] and match["coverage"] and match["avg_satisfaction"]
 
     payload = {
         "case": "电工杯 2026 B 题选址（项目一原题数据，简化 MIP）",
@@ -196,6 +197,7 @@ def main() -> None:
         "copt": copt_res,
         "highs": highs_res,
         "reference_bnb_fpi": ss.BNB_REFERENCE,
+        "metrics_match": metrics_match,
         "match": match,
     }
     OUT.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
@@ -212,7 +214,7 @@ def main() -> None:
     )
     print("COPT 方案:", copt_res["plan"])
     print("HiGHS 方案:", highs_res["plan"])
-    print("一致:", all(match.values()))
+    print("指标一致:", metrics_match, "| 方案一致:", match["plan"])
     print(f"[result] {OUT}")
 
 

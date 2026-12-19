@@ -1,0 +1,23 @@
+{
+  "problem": "VLSI Q1 n100 fixed outline feasibility MIP",
+  "n_blocks": 100,
+  "outline": 433.0,
+  "total_area": 179501,
+  "dead_space_ratio": 0.044501,
+  "warm_start": "MaxRects + Contact-Point heuristic",
+  "heuristic_rotated_count": 58,
+  "status": 1,
+  "has_mip_solution": true,
+  "objective": 0.0,
+  "mip_gap": 0.0,
+  "solve_time_ms": 4,
+  "model_cols": 20100,
+  "model_rows": 24950,
+  "time_limit_s": 60,
+  "solver": {
+    "name": "COPT (coptpy)",
+    "version": "9.0.1",
+    "threads": 8
+  },
+  "note": "固定轮廓可行性 MIP；以启发式解为初始解；未证明 433 是全局最小边长。"
+}

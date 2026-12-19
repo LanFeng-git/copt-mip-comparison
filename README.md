@@ -1,6 +1,6 @@
 # COPT / HiGHS 求解器建模与对照
 
-用 COPT 9.0（`coptpy`）和 HiGHS 求解两个小型 MIP，记录建模、参数设置与结果对照。
+用 COPT 9.0（`coptpy`）和 HiGHS 求解两类 MIP，记录建模、参数设置与结果对照。
 
 ## 实验一：项目一选址（简化 MIP）
 
@@ -17,33 +17,44 @@
 | 建设成本 | 118 万 | 118 万 |
 | 站点方案 | C 小、D 小、E 小、G 中、J 中 | C 小、D 小、E 中、G 小、J 中 |
 | MIP gap | 0 | 0 |
-| 耗时 | 251 ms | 78 ms |
+| 耗时 | 250 ms | 78 ms |
 
 - COPT 与 HiGHS 的目标值、覆盖率、平均满意度一致；站点方案在 E/G 的规模配置上存在并列最优。
 - 原项目的 BnB + FPI 结果为：A 大型、C 中型、D 小型、E 小型，覆盖率 100%，平均满意度 0.8592，综合目标 0.9437，建设成本 113 万。
 - 简化 MIP 的目标值 0.9498 与原 BnB + FPI 的 0.9437 不同。两者模型不同，不能直接比较优劣；这个对照只说明固定点均衡和利用率相关的响应满意度不能简单线性化。
 - 原项目的 BnB + FPI 结果仍是项目一的主结果，简化 MIP 只作为求解器调用与建模对照。
 
-## 实验二：VLSI 布图 MIP
+## 实验二：VLSI n100 固定轮廓 MIP
+
+- 实例：华数杯 2026 B 题问题 1，n100，100 个矩形模块，允许 90 度旋转，固定轮廓 433×433。
+- 模型：固定轮廓 2D 装箱可行性 MIP；x/y 连续，方向 o 与两两相对位置 z 为 0-1 变量，目标为 0。
+- 规模：20,100 列、24,950 行。
+- 结果：以 MaxRects + Contact-Point 启发式布局为 MIP start，COPT 9.0.1 在 4 ms 返回可行解，MIP gap = 0；死区率 4.45%，启发式解中 58 个模块旋转。
+- 说明：这是对启发式解的可行性复核，不是从零求解。从零求解在 30 s 内未找到可行解；也未证明 433 是全局最小边长。项目二主结果仍使用 n100 / n200 / n300 的启发式布局。
+
+## 附：4 模块 L/T 小实例
 
 - 实例：华数杯 2026 B 题图 3 的 4 个模块（1 个 T 型、1 个 L 型、2 个矩形），总面积 24。
 - 模型：固定芯片宽 4，最小化高；模块可旋转 0/90/180/270 度；不同模块的矩形子块两两不重叠。
-- 结果：COPT 9.0.1 求得高 6、面积 24、死区 0%，达到面积下界；布局无重叠，MIP gap = 0，耗时 97 ms（1 线程）。
-- 与启发式结果一致：4×6 布局，面积 24，死区 0%。
+- 结果：COPT 9.0.1 求得高 6、面积 24、死区 0%，达到面积下界；布局无重叠，MIP gap = 0，耗时 96 ms（1 线程）。
+- 这个实例作为小规模精确验证保留，简历不再使用。
 
 ## 文件
 
 - `highs_site_selection.py`：项目一 A 到 J 数据的简化选址 MIP 与 HiGHS 参考实现。
 - `copt_site_selection.py`：同一简化选址 MIP 的 COPT 建模与对照。
-- `copt_vlsi_p4.py`：4 模块 L/T 型布图 MIP 的 COPT 建模与求解。
+- `copt_vlsi_p1.py`：n100 固定轮廓 MIP 的 COPT 建模与 warm start。
+- `data/n100_blocks.json`、`data/n100_layout.json`：n100 模块尺寸与启发式布局。
 - `results/copt_vs_highs_results.json`：选址简化 MIP 的完整结果与 BnB + FPI 参考值。
-- `results/copt_vlsi_p4_results.json`：布图 MIP 的结果、旋转角度与模块位置。
+- `results/copt_vlsi_p1_results.json`：n100 MIP 复核结果。
+- `copt_vlsi_p4.py`、`results/copt_vlsi_p4_results.json`：4 模块 L/T 小实例（附录）。
 
 ## 复现
 
 ```powershell
 python copt_site_selection.py
+python copt_vlsi_p1.py
 python copt_vlsi_p4.py
 ```
 
-运行前需要本机 `D:\COPT\copt90` 环境与有效许可。选址脚本只依赖本目录的 `highs_site_selection.py`；布图脚本使用仓库内的 `vlsi/` 模块。
+运行前需要本机 `D:\COPT\copt90` 环境与有效许可。选址脚本只依赖本目录的 `highs_site_selection.py`；n100 脚本只依赖 `data/` 下的两个 JSON；4 模块 L/T 脚本使用仓库内的 `vlsi/` 模块。
