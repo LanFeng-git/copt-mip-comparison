@@ -1,0 +1,56 @@
+{
+  "status": "optimal",
+  "width": 4.0,
+  "height": 6.0,
+  "area": 24.0,
+  "total_module_area": 24,
+  "dead_space_ratio": 0.0,
+  "objective_height": 6.0,
+  "no_overlap_verified": true,
+  "solve_time_ms": 97,
+  "mip_gap": 0.0,
+  "placements": [
+    {
+      "name": "b1",
+      "type": "T",
+      "x": 0.0,
+      "y": 1.0,
+      "angle": 90,
+      "bbox_w": 4.0,
+      "bbox_h": 4.0
+    },
+    {
+      "name": "b2",
+      "type": "L",
+      "x": 0.0,
+      "y": 0.0,
+      "angle": 90,
+      "bbox_w": 4.0,
+      "bbox_h": 2.0
+    },
+    {
+      "name": "b3",
+      "type": "rect",
+      "x": 2.0,
+      "y": 4.0,
+      "angle": 0,
+      "bbox_w": 2.0,
+      "bbox_h": 1.0
+    },
+    {
+      "name": "b4",
+      "type": "rect",
+      "x": 0.0,
+      "y": 5.0,
+      "angle": 90,
+      "bbox_w": 4.0,
+      "bbox_h": 1.0
+    }
+  ],
+  "solver": {
+    "name": "COPT (coptpy)",
+    "version": "9.0.1",
+    "threads": 1,
+    "rel_gap_limit": 1e-06
+  }
+}

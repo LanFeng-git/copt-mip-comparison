@@ -1,0 +1,450 @@
+{
+  "case": "选址 MIP（OptiMind 合成算例，10 个社区，0.75 km 半径）",
+  "data_source": "synthetic",
+  "model": "最大化老年人口加权覆盖，约束含单点单规模、分配依附、容量、单点单站、预算",
+  "budgets": [
+    960000,
+    1200000,
+    1440000
+  ],
+  "results": [
+    {
+      "budget": 960000,
+      "copt": {
+        "budget": 960000,
+        "status": "optimal",
+        "objective": 3204.0,
+        "coverage_ratio": 0.6667,
+        "avg_satisfaction": 0.89,
+        "total_construction_cost": 900000,
+        "budget_usage_ratio": 0.9375,
+        "opened_stations": [
+          {
+            "site_id": "C03",
+            "name": "和安街",
+            "size": "small",
+            "cost": 300000
+          },
+          {
+            "site_id": "C06",
+            "name": "康宁里",
+            "size": "small",
+            "cost": 300000
+          },
+          {
+            "site_id": "C08",
+            "name": "麓山居",
+            "size": "small",
+            "cost": 300000
+          }
+        ],
+        "served_communities": [
+          {
+            "community_id": "C02",
+            "community": "长青里",
+            "station_id": "C03",
+            "distance_km": 0.55,
+            "satisfaction": 0.707
+          },
+          {
+            "community_id": "C03",
+            "community": "和安街",
+            "station_id": "C03",
+            "distance_km": 0.0,
+            "satisfaction": 1.0
+          },
+          {
+            "community_id": "C06",
+            "community": "康宁里",
+            "station_id": "C06",
+            "distance_km": 0.0,
+            "satisfaction": 1.0
+          },
+          {
+            "community_id": "C10",
+            "community": "北苑新村",
+            "station_id": "C06",
+            "distance_km": 0.55,
+            "satisfaction": 0.707
+          },
+          {
+            "community_id": "C05",
+            "community": "悦享园",
+            "station_id": "C08",
+            "distance_km": 0.55,
+            "satisfaction": 0.707
+          },
+          {
+            "community_id": "C08",
+            "community": "麓山居",
+            "station_id": "C08",
+            "distance_km": 0.0,
+            "satisfaction": 1.0
+          }
+        ],
+        "solve_time_ms": 183,
+        "mip_gap": 0.0,
+        "solver": {
+          "name": "COPT (coptpy)",
+          "version": "9.0.1",
+          "threads": 1,
+          "rel_gap_limit": 0.0001
+        }
+      },
+      "highs": {
+        "objective": 3204.0,
+        "coverage_ratio": 0.6667,
+        "avg_satisfaction": 0.89,
+        "total_construction_cost": 900000,
+        "opened_stations": [
+          {
+            "site_id": "C03",
+            "name": "和安街",
+            "size": "small",
+            "capacity": 1000,
+            "cost": 300000
+          },
+          {
+            "site_id": "C06",
+            "name": "康宁里",
+            "size": "small",
+            "capacity": 1000,
+            "cost": 300000
+          },
+          {
+            "site_id": "C08",
+            "name": "麓山居",
+            "size": "small",
+            "capacity": 1000,
+            "cost": 300000
+          }
+        ],
+        "solve_time_ms": 26,
+        "mip_gap": 0.0
+      },
+      "match": {
+        "objective": true,
+        "coverage_ratio": true,
+        "avg_satisfaction": true,
+        "opened_stations": true
+      }
+    },
+    {
+      "budget": 1200000,
+      "copt": {
+        "budget": 1200000,
+        "status": "optimal",
+        "objective": 4152.27,
+        "coverage_ratio": 0.8852,
+        "avg_satisfaction": 0.8687,
+        "total_construction_cost": 1200000,
+        "budget_usage_ratio": 1.0,
+        "opened_stations": [
+          {
+            "site_id": "C03",
+            "name": "和安街",
+            "size": "small",
+            "cost": 300000
+          },
+          {
+            "site_id": "C04",
+            "name": "望江路",
+            "size": "small",
+            "cost": 300000
+          },
+          {
+            "site_id": "C06",
+            "name": "康宁里",
+            "size": "small",
+            "cost": 300000
+          },
+          {
+            "site_id": "C08",
+            "name": "麓山居",
+            "size": "small",
+            "cost": 300000
+          }
+        ],
+        "served_communities": [
+          {
+            "community_id": "C02",
+            "community": "长青里",
+            "station_id": "C03",
+            "distance_km": 0.55,
+            "satisfaction": 0.707
+          },
+          {
+            "community_id": "C03",
+            "community": "和安街",
+            "station_id": "C03",
+            "distance_km": 0.0,
+            "satisfaction": 1.0
+          },
+          {
+            "community_id": "C04",
+            "community": "望江路",
+            "station_id": "C04",
+            "distance_km": 0.0,
+            "satisfaction": 1.0
+          },
+          {
+            "community_id": "C05",
+            "community": "悦享园",
+            "station_id": "C04",
+            "distance_km": 0.55,
+            "satisfaction": 0.707
+          },
+          {
+            "community_id": "C07",
+            "community": "丹桂苑",
+            "station_id": "C04",
+            "distance_km": 0.55,
+            "satisfaction": 0.707
+          },
+          {
+            "community_id": "C06",
+            "community": "康宁里",
+            "station_id": "C06",
+            "distance_km": 0.0,
+            "satisfaction": 1.0
+          },
+          {
+            "community_id": "C10",
+            "community": "北苑新村",
+            "station_id": "C06",
+            "distance_km": 0.55,
+            "satisfaction": 0.707
+          },
+          {
+            "community_id": "C08",
+            "community": "麓山居",
+            "station_id": "C08",
+            "distance_km": 0.0,
+            "satisfaction": 1.0
+          },
+          {
+            "community_id": "C09",
+            "community": "云水间",
+            "station_id": "C08",
+            "distance_km": 0.55,
+            "satisfaction": 0.707
+          }
+        ],
+        "solve_time_ms": 272,
+        "mip_gap": 0.0,
+        "solver": {
+          "name": "COPT (coptpy)",
+          "version": "9.0.1",
+          "threads": 1,
+          "rel_gap_limit": 0.0001
+        }
+      },
+      "highs": {
+        "objective": 4152.27,
+        "coverage_ratio": 0.8852,
+        "avg_satisfaction": 0.8687,
+        "total_construction_cost": 1200000,
+        "opened_stations": [
+          {
+            "site_id": "C03",
+            "name": "和安街",
+            "size": "small",
+            "capacity": 1000,
+            "cost": 300000
+          },
+          {
+            "site_id": "C04",
+            "name": "望江路",
+            "size": "small",
+            "capacity": 1000,
+            "cost": 300000
+          },
+          {
+            "site_id": "C06",
+            "name": "康宁里",
+            "size": "small",
+            "capacity": 1000,
+            "cost": 300000
+          },
+          {
+            "site_id": "C08",
+            "name": "麓山居",
+            "size": "small",
+            "capacity": 1000,
+            "cost": 300000
+          }
+        ],
+        "solve_time_ms": 44,
+        "mip_gap": 0.0
+      },
+      "match": {
+        "objective": true,
+        "coverage_ratio": true,
+        "avg_satisfaction": true,
+        "opened_stations": true
+      }
+    },
+    {
+      "budget": 1440000,
+      "copt": {
+        "budget": 1440000,
+        "status": "optimal",
+        "objective": 4657.87,
+        "coverage_ratio": 1.0,
+        "avg_satisfaction": 0.8626,
+        "total_construction_cost": 1400000,
+        "budget_usage_ratio": 0.9722,
+        "opened_stations": [
+          {
+            "site_id": "C01",
+            "name": "锦华苑",
+            "size": "small",
+            "cost": 300000
+          },
+          {
+            "site_id": "C03",
+            "name": "和安街",
+            "size": "small",
+            "cost": 300000
+          },
+          {
+            "site_id": "C06",
+            "name": "康宁里",
+            "size": "small",
+            "cost": 300000
+          },
+          {
+            "site_id": "C08",
+            "name": "麓山居",
+            "size": "medium",
+            "cost": 500000
+          }
+        ],
+        "served_communities": [
+          {
+            "community_id": "C01",
+            "community": "锦华苑",
+            "station_id": "C01",
+            "distance_km": 0.0,
+            "satisfaction": 1.0
+          },
+          {
+            "community_id": "C04",
+            "community": "望江路",
+            "station_id": "C01",
+            "distance_km": 0.55,
+            "satisfaction": 0.707
+          },
+          {
+            "community_id": "C02",
+            "community": "长青里",
+            "station_id": "C03",
+            "distance_km": 0.55,
+            "satisfaction": 0.707
+          },
+          {
+            "community_id": "C03",
+            "community": "和安街",
+            "station_id": "C03",
+            "distance_km": 0.0,
+            "satisfaction": 1.0
+          },
+          {
+            "community_id": "C06",
+            "community": "康宁里",
+            "station_id": "C06",
+            "distance_km": 0.0,
+            "satisfaction": 1.0
+          },
+          {
+            "community_id": "C10",
+            "community": "北苑新村",
+            "station_id": "C06",
+            "distance_km": 0.55,
+            "satisfaction": 0.707
+          },
+          {
+            "community_id": "C05",
+            "community": "悦享园",
+            "station_id": "C08",
+            "distance_km": 0.55,
+            "satisfaction": 0.707
+          },
+          {
+            "community_id": "C07",
+            "community": "丹桂苑",
+            "station_id": "C08",
+            "distance_km": 0.55,
+            "satisfaction": 0.707
+          },
+          {
+            "community_id": "C08",
+            "community": "麓山居",
+            "station_id": "C08",
+            "distance_km": 0.0,
+            "satisfaction": 1.0
+          },
+          {
+            "community_id": "C09",
+            "community": "云水间",
+            "station_id": "C08",
+            "distance_km": 0.55,
+            "satisfaction": 0.707
+          }
+        ],
+        "solve_time_ms": 257,
+        "mip_gap": 0.0,
+        "solver": {
+          "name": "COPT (coptpy)",
+          "version": "9.0.1",
+          "threads": 1,
+          "rel_gap_limit": 0.0001
+        }
+      },
+      "highs": {
+        "objective": 4657.87,
+        "coverage_ratio": 1.0,
+        "avg_satisfaction": 0.8626,
+        "total_construction_cost": 1400000,
+        "opened_stations": [
+          {
+            "site_id": "C01",
+            "name": "锦华苑",
+            "size": "small",
+            "capacity": 1000,
+            "cost": 300000
+          },
+          {
+            "site_id": "C03",
+            "name": "和安街",
+            "size": "small",
+            "capacity": 1000,
+            "cost": 300000
+          },
+          {
+            "site_id": "C06",
+            "name": "康宁里",
+            "size": "medium",
+            "capacity": 2000,
+            "cost": 500000
+          },
+          {
+            "site_id": "C08",
+            "name": "麓山居",
+            "size": "small",
+            "capacity": 1000,
+            "cost": 300000
+          }
+        ],
+        "solve_time_ms": 15,
+        "mip_gap": 0.0
+      },
+      "match": {
+        "objective": true,
+        "coverage_ratio": true,
+        "avg_satisfaction": true,
+        "opened_stations": false
+      }
+    }
+  ]
+}
